@@ -2,102 +2,94 @@ import streamlit as st
 from transformers import pipeline
 import pandas as pd
 import urllib.parse
+import textblob
 
-# Page configuration
+# Page setup
 st.set_page_config(
     page_title="TruthGuard AI",
     page_icon="🛡️",
     layout="wide"
 )
 
-# Title
 st.title("🛡️ TruthGuard AI")
-st.subheader("AI-Powered Tool for Combating Misinformation")
+st.subheader("Next-Gen AI Platform for Detecting Misinformation")
 
 st.write("""
-Paste a suspicious message, news article, or viral content.
-The AI will analyze the text and estimate its credibility.
+TruthGuard AI analyzes suspicious news, viral messages, and social media posts
+to detect misinformation and educate users about trustworthy content.
 """)
 
-# Load Fake News Detection Model
+# Load AI models
 @st.cache_resource
-def load_model():
-    model = pipeline(
+def load_models():
+    classifier = pipeline(
         "text-classification",
-        model="hamzab/roberta-fake-news-classification"
+        model="distilbert-base-uncased"
     )
-    return model
+    sentiment = pipeline("sentiment-analysis")
+    return classifier, sentiment
 
-classifier = load_model()
+classifier, sentiment_model = load_models()
 
-# Sidebar Education
-st.sidebar.title("📚 Learn to Identify Fake News")
+# Sidebar education
+st.sidebar.title("📚 Learn Digital Literacy")
 
 st.sidebar.write("""
-**Tips to identify misinformation**
+Fake news spreads rapidly online. Follow these tips:
 
-• Check the original source  
-• Verify with trusted news outlets  
-• Look for sensational language  
-• Cross-check with fact-check websites  
-• Avoid sharing without verification
+• Check credible sources  
+• Avoid emotional headlines  
+• Verify using fact-check websites  
+• Look for evidence and references
 """)
 
-st.sidebar.markdown("### Trusted Fact Check Websites")
-
-st.sidebar.markdown("""
-- https://toolbox.google.com/factcheck  
-- https://pib.gov.in/factcheck.aspx  
-- https://www.snopes.com  
-""")
-
-# User Input
-st.header("Analyze Content")
+# Input
+st.header("🔍 Analyze Content")
 
 text = st.text_area(
-    "Paste news text or viral message",
+    "Paste suspicious news or viral message",
     height=200
 )
 
-analyze = st.button("Analyze")
+analyze = st.button("Analyze Content")
 
-# Analysis
 if analyze:
 
     if text.strip() == "":
-        st.warning("Please enter some text to analyze.")
+        st.warning("Please enter text to analyze.")
     else:
 
-        with st.spinner("AI analyzing content..."):
+        with st.spinner("AI analyzing..."):
 
             result = classifier(text)[0]
+            sentiment = sentiment_model(text)[0]
 
-            label = result["label"]
-            score = result["score"]
+            credibility = round(result["score"] * 100, 2)
 
-            if label == "FAKE":
-                credibility = (1 - score) * 100
-            else:
-                credibility = score * 100
-
-        credibility = round(credibility, 2)
-
-        st.subheader("🔍 AI Analysis Result")
-
-        st.write(f"### Credibility Score: {credibility}%")
+        st.subheader("📊 Credibility Score")
 
         st.progress(int(credibility))
+        st.write(f"### {credibility}%")
 
         if credibility < 40:
             st.error("⚠ High probability of misinformation")
-
         elif credibility < 70:
             st.warning("⚠ Content may be misleading")
-
         else:
-            st.success("✅ Content appears reliable")
+            st.success("✅ Content appears relatively reliable")
 
-        # Suspicious Keyword Detection
+        # Manipulation detection
+        st.subheader("🧠 Emotional Manipulation Detection")
+
+        emotion = sentiment["label"]
+        emotion_score = round(sentiment["score"] * 100, 2)
+
+        st.write(f"Detected tone: **{emotion}** ({emotion_score}%)")
+
+        if emotion == "NEGATIVE":
+            st.warning("Content may use emotional manipulation to influence readers.")
+
+        # Suspicious keywords
         st.subheader("⚠ Suspicious Language Detection")
 
         suspicious_words = [
@@ -111,54 +103,74 @@ if analyze:
             "breaking"
         ]
 
-        found_words = []
+        found = [w for w in suspicious_words if w in text.lower()]
 
-        for word in suspicious_words:
-            if word in text.lower():
-                found_words.append(word)
-
-        if found_words:
-            st.warning("Manipulative keywords detected:")
-            st.write(found_words)
+        if found:
+            st.warning("Potential manipulation keywords detected:")
+            st.write(found)
         else:
             st.success("No suspicious keywords detected")
 
+        # Source credibility checker
+        st.subheader("🌐 Source Credibility Analyzer")
+
+        trusted_sources = [
+            "bbc",
+            "reuters",
+            "who",
+            "government",
+            "official"
+        ]
+
+        detected_sources = [s for s in trusted_sources if s in text.lower()]
+
+        if detected_sources:
+            st.success("Trusted source references detected")
+        else:
+            st.warning("No well-known trusted sources detected in this content")
+
         # Visualization
-        st.subheader("📊 Credibility Visualization")
+        st.subheader("📈 Credibility Visualization")
 
         df = pd.DataFrame({
-            "Category": ["Credible", "Suspicious"],
+            "Category": ["Credible", "Risk"],
             "Score": [credibility, 100 - credibility]
         })
 
         st.bar_chart(df.set_index("Category"))
 
-        # Fact Check Search
-        st.subheader("🔎 Verify This News")
+        # AI Fact Check Assistant
+        st.subheader("🤖 AI Fact Check Assistant")
 
-        search_query = urllib.parse.quote(text)
+        query = urllib.parse.quote(text)
 
-        st.markdown(
-            f"[Search this claim on Google](https://www.google.com/search?q={search_query})"
-        )
+        st.markdown(f"[🔎 Search this claim on Google](https://www.google.com/search?q={query})")
 
-        st.markdown(
-            f"[Google Fact Check Explorer](https://toolbox.google.com/factcheck/explorer/search?q={search_query})"
-        )
+        st.markdown(f"[📰 Search on Google News](https://news.google.com/search?q={query})")
 
-        # Educational Section
-        st.subheader("📚 How to Identify Fake News")
+        st.markdown(f"[✔ Check on Google Fact Check Explorer](https://toolbox.google.com/factcheck/explorer/search?q={query})")
 
-        st.write("""
-Before sharing any information online:
+# Awareness quiz
+st.markdown("---")
 
-1. Check if the news appears on trusted media websites.
-2. Verify the claim using fact-check websites.
-3. Look for the publication date and original context.
-4. Avoid messages that create panic or urgency.
-5. Confirm information from multiple reliable sources.
-""")
+st.subheader("🧠 Fake News Awareness Challenge")
+
+quiz = st.radio(
+    "Which sign usually indicates fake news?",
+    [
+        "Official news agency report",
+        "Headline asking you to share immediately",
+        "Government press release",
+        "Peer-reviewed research"
+    ]
+)
+
+if st.button("Submit Answer"):
+    if quiz == "Headline asking you to share immediately":
+        st.success("Correct! Urgent sharing requests are common in misinformation.")
+    else:
+        st.error("Incorrect. Fake news often uses sensational headlines.")
 
 # Footer
 st.markdown("---")
-st.caption("Hackathon Prototype – AI Powered Misinformation Detection Tool")
+st.caption("TruthGuard AI | Hackathon Prototype | Combating Digital Misinformation")
